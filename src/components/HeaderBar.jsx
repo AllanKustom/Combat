@@ -1,6 +1,6 @@
 import React from 'react';
 
-const PHASES = ['1. CMD', '2. U.S. ACT', '3. ENEMY AI', '4. RALLY', '5. END'];
+const PHASES = ['1. CARD', '2. ORDERS', '3. ENEMY AI', '4. IMPULSES 1–4', '5. CLEANUP'];
 
 export default function HeaderBar({
   activeView,
@@ -16,7 +16,9 @@ export default function HeaderBar({
   onUndo,
   onOpenCountersModal,
   onOpenMapsModal,
-  loadedCountersCount
+  loadedCountersCount,
+  tutorialActive,
+  onStartTutorial
 }) {
   return (
     <header className="cmd-header">
@@ -27,7 +29,9 @@ export default function HeaderBar({
             COMBAT!
           </div>
           <div style={{ fontSize: '0.7rem', color: '#a8b39e' }}>
-            SCENARIO BOOK v1.36 // {scenario.title.toUpperCase()}
+            {tutorialActive
+              ? 'BOOTCAMP // INTRODUCTORY SCENARIO 1: A MEETING OF PATROLS'
+              : `SCENARIO BOOK v1.36 // ${scenario.title.toUpperCase()}`}
           </div>
         </div>
       </div>
@@ -81,13 +85,20 @@ export default function HeaderBar({
 
       <div className="nav-group">
         <button
-          className={`btn ${activeView === 'briefing' ? 'btn-active' : ''}`}
+          className={`btn ${tutorialActive ? 'btn-active' : 'btn-crimson'}`}
+          onClick={onStartTutorial}
+          title="Launch step-by-step interactive Combat! tutorial"
+        >
+          🎓 Guided Tutorial
+        </button>
+        <button
+          className={`btn ${activeView === 'briefing' && !tutorialActive ? 'btn-active' : ''}`}
           onClick={() => setActiveView('briefing')}
         >
           📋 Front Page
         </button>
         <button
-          className={`btn ${activeView === 'mission' ? 'btn-active' : ''}`}
+          className={`btn ${activeView === 'mission' && !tutorialActive ? 'btn-active' : ''}`}
           onClick={() => setActiveView('mission')}
         >
           🎯 Tactical Board

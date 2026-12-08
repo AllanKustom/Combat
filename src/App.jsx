@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { SCENARIOS, DEFAULT_MAPS } from './data/scenarios';
 import { INITIAL_US_SQUAD } from './data/squads';
+import { TUTORIAL_SETUP, TUTORIAL_STEPS } from './data/tutorial';
 import HeaderBar from './components/HeaderBar';
 import ScenarioBriefing from './components/ScenarioBriefing';
 import TacticalBoard from './components/TacticalBoard';
@@ -8,6 +9,7 @@ import SquadRoster from './components/SquadRoster';
 import CounterTray from './components/CounterTray';
 import TacticalLoupe from './components/TacticalLoupe';
 import DiceChronicle from './components/DiceChronicle';
+import TutorialCoach from './components/TutorialCoach';
 import { CountersUploadModal, MapsUploadModal } from './components/AssetModals';
 
 export default function App() {
@@ -17,6 +19,7 @@ export default function App() {
 
   const [maps, setMaps] = useState(DEFAULT_MAPS);
   const [activeMapId, setActiveMapId] = useState('map1');
+  const [playableCols, setPlayableCols] = useState(null);
 
   const [turn, setTurn] = useState(1);
   const [phaseIndex, setPhaseIndex] = useState(0);
@@ -33,6 +36,9 @@ export default function App() {
   const [hoveredItem, setHoveredItem] = useState(null);
   const [cardFlipped, setCardFlipped] = useState(false);
 
+  const [tutorialActive, setTutorialActive] = useState(false);
+  const [tutorialStepIdx, setTutorialStepIdx] = useState(0);
+
   const [counterAssets, setCounterAssets] = useState({});
   const [loadedCountersCount, setLoadedCountersCount] = useState(0);
   const [showCountersModal, setShowCountersModal] = useState(false);
@@ -45,6 +51,7 @@ export default function App() {
   ]);
 
   const scenario = SCENARIOS.find((s) => s.id === selectedScenarioId) || SCENARIOS[0];
+  const currentTutorialStep = tutorialActive ? TUTORIAL_STEPS[tutorialStepIdx] : null;
 
   const addLog = useCallback((msg) => {
     setLogs((prev) => [`[T${turn}] ${msg}`, ...prev]);
@@ -71,7 +78,6 @@ export default function App() {
     addLog('Undid last tactical board/roster action.');
   };
 
-  // Press 'F' while hovering a U.S. soldier counter to flip Character Card Front/Back
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key.toLowerCase() === 'f' && hoveredItem?.kind === 'us') {
@@ -82,7 +88,88 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [hoveredItem]);
 
+  const startGuidedTutorial = () => {
+    pushUndoSnapshot();
+    setTutorialActive(true);
+    setTutorialStepIdx(0);
+    setActiveView('mission');
+    setActiveMapId(TUTORIAL_SETUP.mapId);
+    setPlayableCols(TUTORIAL_SETUP.playableCols);
+    setSquad(JSON.parse(JSON.stringify(TUTORIAL_SETUP.squad)));
+    setBoardMarkers(JSON.parse(JSON.stringify(TUTORIAL_SETUP.enemyContacts)));
+    setTurn(1);
+    setPhaseIndex(0);
+    setSelectedToken(null);
+    addLog('Started Guided Tutorial: Introductory Scenario 1 — A Meeting of Patrols (Cols 18–35).');
+  };
+
+  const exitGuidedTutorial = () => {
+    setTutorialActive(false);
+    setPlayableCols(null);
+    addLog('Exited Guided Tutorial mode. Free play active.');
+  };
+
+  const handleRunTutorialAction = (step) => {
+    if (step.id === 1) {
+      setTutorialStepIdx(1);
+    } else if (step.id === 2) {
+      const taylor = squad.find((s) => s.id === 'taylor');
+      if (taylor) {
+        setHoveredItem({
+          uid: 'us-taylor',
+          kind: 'us',
+          id: 'taylor',
+          label: taylor.shortName,
+          rank: taylor.rank,
+          status: taylor.status,
+          hex: taylor.hex,
+          raw: taylor
+        });
+      }
+      addLog('Tutorial: Inspected Sgt. Taylor (TQ 7 / WS 6).');
+      setTutorialStepIdx(2);
+    } else if (step.id === 3) {
+      setPhaseIndex(1);
+      addLog('Tutorial: Friendly Card played — Initiative set (Able = 2, Baker = 4). Advancing to Orders.');
+      setTutorialStepIdx(3);
+    } else if (step.id === 4) {
+      pushUndoSnapshot();
+      setSquad((prev) =>
+        prev.map((s) => (s.id === 'taylor' ? { ...s, hex: '2513', ap: Math.max(0, s.ap - 2) } : s))
+      );
+      addLog('Tutorial: Sgt. Taylor advanced from 2516 to hedgerow cover at 2513.');
+      setTutorialStepIdx(4);
+    } else if (step.id === 5) {
+      pushUndoSnapshot();
+      setPhaseIndex(2);
+      setSquad((prev) =>
+        prev.map((s) => (s.id === 'brubaker' ? { ...s, hex: '2613', ap: Math.max(0, s.ap - 2) } : s))
+      );
+      addLog('Tutorial: Pvt. Brubaker (BAR) moved to 2613; Enemy AI phase checked.');
+      setTutorialStepIdx(5);
+    } else if (step.id === 6) {
+      pushUndoSnapshot();
+      setPhaseIndex(3);
+      setSquad((prev) =>
+        prev.map((s) => (s.id === 'cragg' ? { ...s, hex: '2413', ap: Math.max(0, s.ap - 2) } : s))
+      );
+      addLog('Tutorial: Pvt. Cragg moved to 2413; running Impulses 1–4.');
+      setTutorialStepIdx(6);
+    } else if (step.id === 7) {
+      const roll = Math.floor(Math.random() * 10);
+      const hit = roll <= 6;
+      addLog(
+        `Tutorial Fire Check vs hex 2406: Rolled 1D10 = [${roll}] vs WS 6 → ${
+          hit ? 'HIT! Contact at 2406 spotted & suppressed!' : 'MISS! Rounds strike the bocage bank.'
+        }`
+      );
+      setTutorialStepIdx(7);
+    }
+  };
+
   const handleLaunchMission = (sc) => {
+    setTutorialActive(false);
+    setPlayableCols(null);
     setSelectedScenarioId(sc.id);
     setActiveMapId(sc.defaultMapId || 'map1');
     setTurn(1);
@@ -183,6 +270,8 @@ export default function App() {
         onOpenCountersModal={() => setShowCountersModal(true)}
         onOpenMapsModal={() => setShowMapsModal(true)}
         loadedCountersCount={loadedCountersCount}
+        tutorialActive={tutorialActive}
+        onStartTutorial={startGuidedTutorial}
       />
 
       {activeView === 'briefing' ? (
@@ -195,11 +284,25 @@ export default function App() {
         />
       ) : (
         <main className={`workspace-shell ${deviceMode === 'ipad' ? 'ipad-mode' : ''}`}>
+          <TutorialCoach
+            isOpen={tutorialActive}
+            stepIndex={tutorialStepIdx}
+            steps={TUTORIAL_STEPS}
+            onPrevStep={() => setTutorialStepIdx((i) => Math.max(0, i - 1))}
+            onNextStep={() => setTutorialStepIdx((i) => Math.min(TUTORIAL_STEPS.length - 1, i + 1))}
+            onSelectStep={setTutorialStepIdx}
+            onRunStepAction={handleRunTutorialAction}
+            onExitTutorial={exitGuidedTutorial}
+          />
+
           {/* Victory & Objective Ribbon */}
           <div className="status-ribbon">
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.85rem', fontSize: '0.8rem' }}>
               <span>
-                <strong style={{ color: '#c5a059' }}>OBJECTIVE:</strong> {scenario.objectiveLabel}
+                <strong style={{ color: '#c5a059' }}>OBJECTIVE:</strong>{' '}
+                {tutorialActive
+                  ? 'Introductory Scenario 1: Scout Hedgerow Contacts (Cols 18–35)'
+                  : scenario.objectiveLabel}
               </span>
               <button
                 className={`btn ${objectiveControlled ? 'btn-active' : ''}`}
@@ -237,12 +340,12 @@ export default function App() {
                 selectedToken={selectedToken}
                 onSelectToken={setSelectedToken}
                 onPlaceOrMoveToHex={handlePlaceOrMoveToHex}
-                onHoverItem={(item) => {
-                  setHoveredItem(item);
-                }}
+                onHoverItem={(item) => setHoveredItem(item)}
                 onLeaveHover={() => setHoveredItem(null)}
                 resolveCounterImage={resolveCounterImage}
                 onOpenMapsModal={() => setShowMapsModal(true)}
+                highlightedHexes={currentTutorialStep?.highlightHexes || []}
+                playableCols={playableCols}
               />
             </div>
 
@@ -253,9 +356,7 @@ export default function App() {
                 onSelectToken={setSelectedToken}
                 onUpdateSoldier={handleUpdateSoldier}
                 onRefreshAllAp={handleRefreshAllAp}
-                onHoverItem={(item) => {
-                  setHoveredItem(item);
-                }}
+                onHoverItem={(item) => setHoveredItem(item)}
                 onLeaveHover={() => setHoveredItem(null)}
                 resolveCounterImage={resolveCounterImage}
               />

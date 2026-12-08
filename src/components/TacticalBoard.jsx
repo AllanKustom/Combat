@@ -22,7 +22,9 @@ export default function TacticalBoard({
   onHoverItem,
   onLeaveHover,
   resolveCounterImage,
-  onOpenMapsModal
+  onOpenMapsModal,
+  highlightedHexes = [],
+  playableCols = null
 }) {
   const [showGrid, setShowGrid] = useState(true);
   const [showHexIds, setShowHexIds] = useState(false);
@@ -64,7 +66,6 @@ export default function TacticalBoard({
     }
   };
 
-  // Precompute 35x19 flat-top staggered hex cells in normalized 1000x650 viewBox coordinates
   const hexCells = useMemo(() => {
     const vbW = 1000;
     const vbH = 650;
@@ -86,6 +87,8 @@ export default function TacticalBoard({
       const isOdd = c % 2 === 1;
       const stagger = (calibration.oddColDown ? isOdd : !isOdd) ? rowStep * 0.5 : 0;
       const cx = startX + (c - 0.5) * colStep;
+      const outOfSector =
+        Array.isArray(playableCols) && (c < playableCols[0] || c > playableCols[1]);
 
       for (let r = 1; r <= rows; r++) {
         const cy = startY + (r - 0.5) * rowStep + stagger;
@@ -103,6 +106,9 @@ export default function TacticalBoard({
 
         list.push({
           hexId,
+          col: c,
+          row: r,
+          outOfSector,
           cxPct: (cx / vbW) * 100,
           cyPct: (cy / vbH) * 100,
           cx,
@@ -112,7 +118,7 @@ export default function TacticalBoard({
       }
     }
     return list;
-  }, [calibration]);
+  }, [calibration, playableCols]);
 
   const hexCenterMap = useMemo(() => {
     const map = {};
@@ -122,7 +128,6 @@ export default function TacticalBoard({
     return map;
   }, [hexCells]);
 
-  // Group all placed tokens by hexId so stacks fan out neatly
   const tokensByHex = useMemo(() => {
     const groups = {};
     squad.forEach((s) => {
@@ -394,6 +399,22 @@ export default function TacticalBoard({
           <svg viewBox="0 0 1000 650" preserveAspectRatio="none" className="hex-svg-overlay">
             {hexCells.map((cell) => {
               const isHovered = hoveredHex === cell.hexId;
+              const isHighlighted = highlightedHexes.includes(cell.hexId);
+
+              let fill = 'transparent';
+              if (cell.outOfSector) fill = 'rgba(10, 13, 9, 0.56)';
+              if (isHighlighted) fill = 'rgba(255, 204, 64, 0.34)';
+              if (isHovered) fill = 'rgba(255, 224, 130, 0.32)';
+
+              let stroke = 'transparent';
+              if (showGrid) {
+                if (isHighlighted) stroke = '#ffd859';
+                else if (isHovered) stroke = 'rgba(255, 224, 130, 0.9)';
+                else stroke = 'rgba(255, 255, 255, 0.16)';
+              } else if (isHighlighted) {
+                stroke = '#ffd859';
+              }
+
               return (
                 <g
                   key={cell.hexId}
@@ -405,23 +426,19 @@ export default function TacticalBoard({
                 >
                   <polygon
                     points={cell.pts}
-                    fill={isHovered ? 'rgba(255, 214, 102, 0.22)' : 'transparent'}
-                    stroke={
-                      showGrid
-                        ? isHovered
-                          ? 'rgba(255, 224, 130, 0.85)'
-                          : 'rgba(255, 255, 255, 0.16)'
-                        : 'transparent'
-                    }
-                    strokeWidth={isHovered ? '1.6' : '0.7'}
+                    fill={fill}
+                    stroke={stroke}
+                    strokeWidth={isHighlighted || isHovered ? '2' : '0.7'}
+                    className={isHighlighted ? 'tutorial-hex-pulse' : ''}
                   />
-                  {showHexIds && (
+                  {(showHexIds || isHighlighted) && (
                     <text
                       x={cell.cx}
                       y={cell.cy + 3}
                       textAnchor="middle"
-                      fontSize="6.5"
-                      fill="rgba(255,255,255,0.72)"
+                      fontSize={isHighlighted ? '7.5' : '6.5'}
+                      fontWeight={isHighlighted ? '700' : '400'}
+                      fill={isHighlighted ? '#fff6cf' : 'rgba(255,255,255,0.72)'}
                       pointerEvents="none"
                     >
                       {cell.hexId}
