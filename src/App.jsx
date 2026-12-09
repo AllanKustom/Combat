@@ -2,6 +2,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { SCENARIOS, DEFAULT_MAPS } from './data/scenarios';
 import { INITIAL_US_SQUAD } from './data/squads';
 import { TUTORIAL_SETUP, TUTORIAL_STEPS } from './data/tutorial';
+import {
+  AUTOLOADED_COUNTER_COUNT,
+  resolveCounterImageUrl,
+  resolveCharacterCardUrl,
+  resolveDiceImageUrl
+} from './data/counterResolver';
 import HeaderBar from './components/HeaderBar';
 import ScenarioBriefing from './components/ScenarioBriefing';
 import TacticalBoard from './components/TacticalBoard';
@@ -27,9 +33,33 @@ export default function App() {
 
   const [squad, setSquad] = useState(INITIAL_US_SQUAD);
   const [boardMarkers, setBoardMarkers] = useState([
-    { instanceId: 'init-1', templateId: 'unspotted', label: '? UNSPOTTED', faction: 'german', hex: '2105', detail: 'Unidentified German contact.' },
-    { instanceId: 'init-2', templateId: 'unspotted', label: '? UNSPOTTED', faction: 'german', hex: '2304', detail: 'Stone Farmhouse garrison contact.' },
-    { instanceId: 'init-3', templateId: 'unspotted', label: '? UNSPOTTED', faction: 'german', hex: '2608', detail: 'Road bend sentry contact.' }
+    {
+      instanceId: 'init-1',
+      templateId: 'unspotted',
+      label: '? UNSPOTTED',
+      faction: 'german',
+      hex: '2105',
+      imageKeys: ['Blue - Unspotted.png'],
+      detail: 'Unidentified German contact.'
+    },
+    {
+      instanceId: 'init-2',
+      templateId: 'unspotted',
+      label: '? UNSPOTTED',
+      faction: 'german',
+      hex: '2304',
+      imageKeys: ['Blue - Unspotted.png'],
+      detail: 'Stone Farmhouse garrison contact.'
+    },
+    {
+      instanceId: 'init-3',
+      templateId: 'unspotted',
+      label: '? UNSPOTTED',
+      faction: 'german',
+      hex: '2608',
+      imageKeys: ['Blue - Unspotted.png'],
+      detail: 'Road bend sentry contact.'
+    }
   ]);
 
   const [selectedToken, setSelectedToken] = useState(null);
@@ -39,19 +69,21 @@ export default function App() {
   const [tutorialActive, setTutorialActive] = useState(false);
   const [tutorialStepIdx, setTutorialStepIdx] = useState(0);
 
-  const [counterAssets, setCounterAssets] = useState({});
-  const [loadedCountersCount, setLoadedCountersCount] = useState(0);
+  // Autoloaded from /counters/ by default; custom ZIP uploads merge on top
+  const [customCounterAssets, setCustomCounterAssets] = useState({});
+  const [customAssetCount, setCustomAssetCount] = useState(0);
   const [showCountersModal, setShowCountersModal] = useState(false);
   const [showMapsModal, setShowMapsModal] = useState(false);
 
   const [undoStack, setUndoStack] = useState([]);
   const [logs, setLogs] = useState([
-    '[0630 HRS] Mission 1: First Blood initialized on Map 1 (The Farmhouse).',
-    '[0630 HRS] Able Squad positioned along western orchard edge (Cols 04–07).'
+    `[0630 HRS] Autoloaded ${AUTOLOADED_COUNTER_COUNT} Combat! Vol. 1 counters, cards & dice from /counters/.`,
+    '[0630 HRS] Mission 1: First Blood initialized on Map 1 (The Farmhouse).'
   ]);
 
   const scenario = SCENARIOS.find((s) => s.id === selectedScenarioId) || SCENARIOS[0];
   const currentTutorialStep = tutorialActive ? TUTORIAL_STEPS[tutorialStepIdx] : null;
+  const totalCountersCount = AUTOLOADED_COUNTER_COUNT + customAssetCount;
 
   const addLog = useCallback((msg) => {
     setLogs((prev) => [`[T${turn}] ${msg}`, ...prev]);
@@ -206,6 +238,7 @@ export default function App() {
         templateId: token.templateId,
         label: token.label,
         faction: token.faction,
+        imageKeys: token.raw?.imageKeys || [],
         detail: token.raw?.detail || '',
         hex: hexId
       };
@@ -214,41 +247,20 @@ export default function App() {
     }
   };
 
-  const resolveCounterImage = (tok) => {
-    if (!tok || loadedCountersCount === 0) return null;
-    if (tok.kind === 'us' && tok.raw) {
-      const isSuppressed = tok.raw.status === 'Suppressed' || tok.raw.status === 'Pinned';
-      const preferred = isSuppressed ? tok.raw.counterKeys[1] : tok.raw.counterKeys[0];
-      return (
-        counterAssets[preferred.toLowerCase()] ||
-        counterAssets[tok.raw.counterKeys[0].toLowerCase()] ||
-        null
-      );
-    }
-    const keys = tok.raw?.imageKeys || [];
-    for (const k of keys) {
-      if (counterAssets[k.toLowerCase()]) return counterAssets[k.toLowerCase()];
-    }
-    return null;
-  };
+  const resolveCounterImage = useCallback(
+    (tok) => resolveCounterImageUrl(tok, customCounterAssets),
+    [customCounterAssets]
+  );
 
-  const resolveCharacterCardImage = (soldier, flipped) => {
-    if (!soldier || loadedCountersCount === 0) return null;
-    const key = flipped ? soldier.cardBackKey : soldier.cardFrontKey;
-    return key ? counterAssets[key.toLowerCase()] || null : null;
-  };
+  const resolveCharacterCardImage = useCallback(
+    (soldier, flipped) => resolveCharacterCardUrl(soldier, flipped, customCounterAssets),
+    [customCounterAssets]
+  );
 
-  const resolveDiceImage = (sides, value) => {
-    if (loadedCountersCount === 0) return null;
-    if (sides === 6) {
-      return counterAssets[`d6 - ${value}.png`] || null;
-    }
-    if (sides === 10) {
-      const idx = String(value % 10).padStart(2, '0');
-      return counterAssets[`d10-w${idx}.gif`] || counterAssets[`d10-b${idx}a.gif`] || null;
-    }
-    return null;
-  };
+  const resolveDiceImage = useCallback(
+    (sides, value) => resolveDiceImageUrl(sides, value, customCounterAssets),
+    [customCounterAssets]
+  );
 
   const kiaCount = squad.filter((s) => s.status === 'Down / KIA').length;
   const activeEnemies = boardMarkers.filter((m) => m.faction === 'german').length;
@@ -269,7 +281,7 @@ export default function App() {
         onUndo={handleUndo}
         onOpenCountersModal={() => setShowCountersModal(true)}
         onOpenMapsModal={() => setShowMapsModal(true)}
-        loadedCountersCount={loadedCountersCount}
+        loadedCountersCount={totalCountersCount}
         tutorialActive={tutorialActive}
         onStartTutorial={startGuidedTutorial}
       />
@@ -295,7 +307,6 @@ export default function App() {
             onExitTutorial={exitGuidedTutorial}
           />
 
-          {/* Victory & Objective Ribbon */}
           <div className="status-ribbon">
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.85rem', fontSize: '0.8rem' }}>
               <span>
@@ -402,11 +413,12 @@ export default function App() {
         isOpen={showCountersModal}
         onClose={() => setShowCountersModal(false)}
         onCountersLoaded={(mapObj, count) => {
-          setCounterAssets(mapObj);
-          setLoadedCountersCount(count);
-          addLog(`Mounted ${count} counter & card assets from Combat Vol. 1 Counters.zip.`);
+          setCustomCounterAssets((prev) => ({ ...prev, ...mapObj }));
+          setCustomAssetCount((prev) => prev + count);
+          addLog(`Mounted ${count} custom override/expansion assets.`);
         }}
-        loadedCount={loadedCountersCount}
+        autoloadedCount={AUTOLOADED_COUNTER_COUNT}
+        customCount={customAssetCount}
       />
 
       <MapsUploadModal

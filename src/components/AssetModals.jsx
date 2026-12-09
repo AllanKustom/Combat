@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import JSZip from 'jszip';
 
-export function CountersUploadModal({ isOpen, onClose, onCountersLoaded, loadedCount }) {
+export function CountersUploadModal({
+  isOpen,
+  onClose,
+  onCountersLoaded,
+  autoloadedCount = 0,
+  customCount = 0
+}) {
   const [statusText, setStatusText] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -28,7 +34,7 @@ export function CountersUploadModal({ isOpen, onClose, onCountersLoaded, loadedC
       }
 
       onCountersLoaded(imageMap, count);
-      setStatusText(`Mounted ${count} counter & card assets from ${file.name}.`);
+      setStatusText(`Loaded ${count} additional/override counter & card assets from ${file.name}.`);
     } catch (err) {
       setStatusText(`Error reading ZIP: ${err.message}`);
     } finally {
@@ -45,23 +51,22 @@ export function CountersUploadModal({ isOpen, onClose, onCountersLoaded, loadedC
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="panel-title">
-          <span>📦 MOUNT COMBAT VOL. 1 COUNTERS.ZIP</span>
+          <span>📦 COUNTER & CARD ASSETS (/COUNTERS/)</span>
           <button className="btn" onClick={onClose}>
             ✕ Close
           </button>
         </div>
 
         <p style={{ fontSize: '0.8rem', lineHeight: 1.5, margin: '0 0 0.75rem' }}>
-          Select your <strong>Combat Vol. 1 Counters.zip</strong> archive. All 700+ soldier counters, status
-          markers, dice faces, and front/back character cards are indexed locally in your browser.
+          <strong>{autoloadedCount}</strong> Combat! Vol. 1 counter, character card, and die images are already
+          autoloaded from <code>public/counters/</code>. Optionally load a <code>.ZIP</code> here to add extra
+          custom or expansion artwork.
         </p>
 
         <div className="dropzone-box">
           <input type="file" accept=".zip" onChange={handleFileChange} disabled={busy} />
           <div style={{ fontSize: '0.75rem', color: '#a8b39e', marginTop: '0.5rem' }}>
-            {loadedCount > 0
-              ? `Currently active: ${loadedCount} indexed counter & character card images.`
-              : 'No counter archive mounted yet.'}
+            Autoloaded: {autoloadedCount} • Custom ZIP overrides: {customCount}
           </div>
         </div>
 
