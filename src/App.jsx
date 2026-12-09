@@ -4,6 +4,7 @@ import { INITIAL_US_SQUAD } from './data/squads';
 import { TUTORIAL_SETUP, TUTORIAL_STEPS } from './data/tutorial';
 import {
   AUTOLOADED_COUNTER_COUNT,
+  resolveAssetByFilename,
   resolveCounterImageUrl,
   resolveCharacterCardUrl,
   resolveDiceImageUrl
@@ -13,6 +14,7 @@ import ScenarioBriefing from './components/ScenarioBriefing';
 import TacticalBoard from './components/TacticalBoard';
 import SquadRoster from './components/SquadRoster';
 import CounterTray from './components/CounterTray';
+import CommandDecksPanel from './components/CommandDecksPanel';
 import TacticalLoupe from './components/TacticalLoupe';
 import DiceChronicle from './components/DiceChronicle';
 import TutorialCoach from './components/TutorialCoach';
@@ -69,7 +71,6 @@ export default function App() {
   const [tutorialActive, setTutorialActive] = useState(false);
   const [tutorialStepIdx, setTutorialStepIdx] = useState(0);
 
-  // Autoloaded from /counters/ by default; custom ZIP uploads merge on top
   const [customCounterAssets, setCustomCounterAssets] = useState({});
   const [customAssetCount, setCustomAssetCount] = useState(0);
   const [showCountersModal, setShowCountersModal] = useState(false);
@@ -247,6 +248,11 @@ export default function App() {
     }
   };
 
+  const resolveAssetKey = useCallback(
+    (filename) => resolveAssetByFilename(filename, customCounterAssets),
+    [customCounterAssets]
+  );
+
   const resolveCounterImage = useCallback(
     (tok) => resolveCounterImageUrl(tok, customCounterAssets),
     [customCounterAssets]
@@ -388,6 +394,13 @@ export default function App() {
                 onHoverItem={(item) => setHoveredItem(item)}
                 onLeaveHover={() => setHoveredItem(null)}
                 resolveCounterImage={resolveCounterImage}
+              />
+
+              <CommandDecksPanel
+                resolveAssetKey={resolveAssetKey}
+                onAddLog={addLog}
+                onHoverItem={(item) => setHoveredItem(item)}
+                onLeaveHover={() => setHoveredItem(null)}
               />
 
               <DiceChronicle

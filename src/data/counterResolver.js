@@ -1,6 +1,5 @@
 import { COUNTER_ASSET_FILES } from './counterManifest';
 
-// Build lookup maps from the bundled /counters/ manifest and any user-uploaded ZIP overrides
 const PUBLIC_COUNTER_MAP = {};
 COUNTER_ASSET_FILES.forEach((filename) => {
   const lower = filename.toLowerCase();
@@ -17,6 +16,10 @@ function lookupUrl(key, customMap = {}) {
   if (customMap[clean]) return customMap[clean];
   if (PUBLIC_COUNTER_MAP[clean]) return PUBLIC_COUNTER_MAP[clean];
   return null;
+}
+
+export function resolveAssetByFilename(filename, customMap = {}) {
+  return lookupUrl(filename, customMap);
 }
 
 export function resolveCounterImageUrl(tok, customMap = {}) {
