@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { SCENARIOS, DEFAULT_MAPS } from './data/scenarios';
 import { INITIAL_US_SQUAD } from './data/squads';
+import { getDeploymentForScenario } from './data/scenarioDeployments';
 import { TUTORIAL_SETUP, TUTORIAL_STEPS } from './data/tutorial';
 import {
   AUTOLOADED_COUNTER_COUNT,
@@ -201,15 +202,22 @@ export default function App() {
   };
 
   const handleLaunchMission = (sc) => {
+    pushUndoSnapshot();
+    const deployment = getDeploymentForScenario(sc.id, INITIAL_US_SQUAD);
     setTutorialActive(false);
-    setPlayableCols(null);
+    setPlayableCols(deployment.playableCols);
     setSelectedScenarioId(sc.id);
-    setActiveMapId(sc.defaultMapId || 'map1');
+    setActiveMapId(deployment.mapId || sc.defaultMapId || 'map1');
+    setSquad(deployment.squad);
+    setBoardMarkers(deployment.enemyContacts);
+    setSelectedToken(null);
     setTurn(1);
     setPhaseIndex(0);
     setObjectiveControlled(false);
     setActiveView('mission');
-    addLog(`Deployed ${sc.title} on ${sc.mapLayout}.`);
+    addLog(
+      `Auto-deployed ${sc.title} (${deployment.squad.filter((s) => s.hex).length} U.S. on map, ${deployment.enemyContacts.length} German contacts).`
+    );
   };
 
   const handleUpdateSoldier = (id, patch) => {

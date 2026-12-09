@@ -41,10 +41,10 @@ export default function ScenarioBriefing({
               HEADQUARTERS // 82ND & 101ST AIRBORNE EXPEDITIONARY OPERATIONS
             </div>
             <h1 className="font-stencil" style={{ margin: '0.2rem 0', fontSize: '1.85rem', color: '#1f1d18' }}>
-              COMBAT! MISSION DOSSIER
+              COMBAT! MISSION DOSSIER (MISSIONS 1–12)
             </h1>
             <div className="font-typewriter" style={{ fontSize: '0.9rem', color: '#3b362b' }}>
-              Select an official Scenario Book v1.36 operation below to inspect tactical orders and deploy.
+              Select any mission below to auto-deploy U.S. forces, German contacts, map, and turn tracker.
             </div>
           </div>
           <div style={{ textAlign: 'right' }}>
@@ -53,6 +53,20 @@ export default function ScenarioBriefing({
               TURN LIMIT: {scenario.turns} TURNS
             </div>
           </div>
+        </div>
+
+        {/* Quick Mission 1-12 Selector Strip */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginBottom: '0.85rem' }}>
+          {scenarios.map((s) => (
+            <button
+              key={s.id}
+              className={`btn ${s.id === scenario.id ? 'btn-active' : ''}`}
+              style={{ padding: '0.25rem 0.55rem', fontSize: '0.74rem' }}
+              onClick={() => onSelectScenario(s.id)}
+            >
+              M{s.id}
+            </button>
+          ))}
         </div>
 
         <div className="dossier-controls">
@@ -76,8 +90,12 @@ export default function ScenarioBriefing({
             </button>
           </div>
 
-          <button className="btn btn-crimson" style={{ fontSize: '0.9rem', padding: '0.55rem 1.1rem' }} onClick={() => onLaunchMission(scenario)}>
-            ★ LAUNCH {scenario.title.toUpperCase()}
+          <button
+            className="btn btn-crimson"
+            style={{ fontSize: '0.9rem', padding: '0.55rem 1.1rem' }}
+            onClick={() => onLaunchMission(scenario)}
+          >
+            ★ AUTO-DEPLOY {scenario.title.toUpperCase()}
           </button>
         </div>
 
