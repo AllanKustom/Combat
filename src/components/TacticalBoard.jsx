@@ -1,10 +1,10 @@
 import React, { useState, useMemo } from 'react';
 
 const DEFAULT_CALIBRATION = {
-  offsetX: 1.65,
-  offsetY: 2.35,
-  widthPct: 96.7,
-  heightPct: 95.3,
+  offsetX: 1.25,
+  offsetY: 2.94,
+  widthPct: 97.1,
+  heightPct: 95.8,
   cols: 35,
   rows: 19,
   oddColDown: true
@@ -36,7 +36,7 @@ export default function TacticalBoard({
 
   const [calibration, setCalibration] = useState(() => {
     try {
-      const saved = localStorage.getItem('combat_hex_calibration_v1');
+      const saved = localStorage.getItem('combat_hex_calibration_v2');
       return saved ? { ...DEFAULT_CALIBRATION, ...JSON.parse(saved) } : DEFAULT_CALIBRATION;
     } catch {
       return DEFAULT_CALIBRATION;
@@ -51,7 +51,7 @@ export default function TacticalBoard({
 
   const saveCalibration = () => {
     try {
-      localStorage.setItem('combat_hex_calibration_v1', JSON.stringify(calibration));
+      localStorage.setItem('combat_hex_calibration_v2', JSON.stringify(calibration));
     } catch {
       // ignore storage errors
     }
@@ -60,7 +60,7 @@ export default function TacticalBoard({
   const resetCalibration = () => {
     setCalibration(DEFAULT_CALIBRATION);
     try {
-      localStorage.removeItem('combat_hex_calibration_v1');
+      localStorage.removeItem('combat_hex_calibration_v2');
     } catch {
       // ignore
     }
@@ -69,29 +69,33 @@ export default function TacticalBoard({
   const hexCells = useMemo(() => {
     const vbW = 1000;
     const vbH = 650;
-    const startX = (calibration.offsetX / 100) * vbW;
-    const startY = (calibration.offsetY / 100) * vbH;
-    const gridW = (calibration.widthPct / 100) * vbW;
-    const gridH = (calibration.heightPct / 100) * vbH;
-
     const cols = Math.max(5, Number(calibration.cols) || 35);
     const rows = Math.max(5, Number(calibration.rows) || 19);
 
-    const colStep = gridW / (cols - 0.5);
-    const rowStep = gridH / (rows + 0.5);
-    const rx = colStep * 0.66;
-    const ry = rowStep * 0.57;
+    const startX = (calibration.offsetX / 100) * vbW;
+    const startY = (calibration.offsetY / 100) * vbH;
+    const spanX = (calibration.widthPct / 100) * vbW;
+    const spanY = (calibration.heightPct / 100) * vbH;
+
+    // Column centers span from col 1 to col `cols`; row centers span `rows` intervals
+    const colStep = cols > 1 ? spanX / (cols - 1) : spanX;
+    const rowStep = rows > 0 ? spanY / rows : spanY;
+
+    // Flat-top hex radii calibrated to match the printed hex grid
+    const rx = colStep * 0.67;
+    const ry = rowStep * 0.57735;
 
     const list = [];
     for (let c = 1; c <= cols; c++) {
       const isOdd = c % 2 === 1;
-      const stagger = (calibration.oddColDown ? isOdd : !isOdd) ? rowStep * 0.5 : 0;
-      const cx = startX + (c - 0.5) * colStep;
+      // Odd columns sit lower than even columns on Combat! maps
+      const stagger = calibration.oddColDown ? (isOdd ? 0 : -rowStep * 0.5) : (isOdd ? -rowStep * 0.5 : 0);
+      const cx = startX + (c - 1) * colStep;
       const outOfSector =
         Array.isArray(playableCols) && (c < playableCols[0] || c > playableCols[1]);
 
       for (let r = 1; r <= rows; r++) {
-        const cy = startY + (r - 0.5) * rowStep + stagger;
+        const cy = startY + (r - 1) * rowStep + stagger;
         const hexId = `${String(c).padStart(2, '0')}${String(r).padStart(2, '0')}`;
         const pts = [
           [cx - rx, cy],
