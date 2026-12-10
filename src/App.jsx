@@ -20,6 +20,7 @@ import TacticalLoupe from './components/TacticalLoupe';
 import DiceChronicle from './components/DiceChronicle';
 import TutorialCoach from './components/TutorialCoach';
 import CombatAssistantPanel from './components/CombatAssistantPanel';
+import GermanAiVictoryPanel from './components/GermanAiVictoryPanel';
 import { CountersUploadModal, MapsUploadModal } from './components/AssetModals';
 
 export default function App() {
@@ -277,6 +278,17 @@ export default function App() {
     [customCounterAssets]
   );
 
+  const handleToggleObjective = () => {
+    pushUndoSnapshot();
+    const nextState = !objectiveControlled;
+    setObjectiveControlled(nextState);
+    addLog(
+      nextState
+        ? `Objective ${scenario.objectiveLabel} SECURED by U.S. forces.`
+        : `Objective ${scenario.objectiveLabel} marked CONTESTED.`
+    );
+  };
+
   const kiaCount = squad.filter((s) => s.status === 'Down / KIA').length;
   const activeEnemies = boardMarkers.filter((m) => m.faction === 'german').length;
 
@@ -333,15 +345,7 @@ export default function App() {
               <button
                 className={`btn ${objectiveControlled ? 'btn-active' : ''}`}
                 style={{ padding: '0.22rem 0.55rem', fontSize: '0.72rem' }}
-                onClick={() => {
-                  pushUndoSnapshot();
-                  setObjectiveControlled(!objectiveControlled);
-                  addLog(
-                    !objectiveControlled
-                      ? `Objective ${scenario.objectiveLabel} SECURED by U.S. forces.`
-                      : `Objective ${scenario.objectiveLabel} marked CONTESTED.`
-                  );
-                }}
+                onClick={handleToggleObjective}
               >
                 {objectiveControlled ? '★ SECURED' : '☆ CONTESTED'}
               </button>
@@ -376,6 +380,21 @@ export default function App() {
             </div>
 
             <div>
+              <GermanAiVictoryPanel
+                scenario={scenario}
+                turn={turn}
+                squad={squad}
+                boardMarkers={boardMarkers}
+                objectiveControlled={objectiveControlled}
+                onToggleObjective={handleToggleObjective}
+                onPlaceOrMoveToHex={handlePlaceOrMoveToHex}
+                onRemoveMarker={(instanceId) => {
+                  pushUndoSnapshot();
+                  setBoardMarkers((prev) => prev.filter((m) => m.instanceId !== instanceId));
+                }}
+                onAddLog={addLog}
+              />
+
               <CombatAssistantPanel
                 squad={squad}
                 boardMarkers={boardMarkers}
