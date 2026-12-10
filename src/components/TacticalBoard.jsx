@@ -1,10 +1,10 @@
 import React, { useState, useMemo } from 'react';
 
 const DEFAULT_CALIBRATION = {
-  offsetX: 1.25,
+  offsetX: 1.27,
   offsetY: 2.94,
-  widthPct: 97.1,
-  heightPct: 95.8,
+  widthPct: 97.0,
+  heightPct: 96.2,
   cols: 35,
   rows: 19,
   oddColDown: true
@@ -36,7 +36,7 @@ export default function TacticalBoard({
 
   const [calibration, setCalibration] = useState(() => {
     try {
-      const saved = localStorage.getItem('combat_hex_calibration_v2');
+      const saved = localStorage.getItem('combat_hex_calibration_v3');
       return saved ? { ...DEFAULT_CALIBRATION, ...JSON.parse(saved) } : DEFAULT_CALIBRATION;
     } catch {
       return DEFAULT_CALIBRATION;
@@ -51,7 +51,7 @@ export default function TacticalBoard({
 
   const saveCalibration = () => {
     try {
-      localStorage.setItem('combat_hex_calibration_v2', JSON.stringify(calibration));
+      localStorage.setItem('combat_hex_calibration_v3', JSON.stringify(calibration));
     } catch {
       // ignore storage errors
     }
@@ -60,15 +60,15 @@ export default function TacticalBoard({
   const resetCalibration = () => {
     setCalibration(DEFAULT_CALIBRATION);
     try {
-      localStorage.removeItem('combat_hex_calibration_v2');
+      localStorage.removeItem('combat_hex_calibration_v3');
     } catch {
       // ignore
     }
   };
 
   const hexCells = useMemo(() => {
-    const vbW = 1000;
-    const vbH = 650;
+    const vbW = 1023;
+    const vbH = 664;
     const cols = Math.max(5, Number(calibration.cols) || 35);
     const rows = Math.max(5, Number(calibration.rows) || 19);
 
@@ -77,19 +77,23 @@ export default function TacticalBoard({
     const spanX = (calibration.widthPct / 100) * vbW;
     const spanY = (calibration.heightPct / 100) * vbH;
 
-    // Column centers span from col 1 to col `cols`; row centers span `rows` intervals
     const colStep = cols > 1 ? spanX / (cols - 1) : spanX;
     const rowStep = rows > 0 ? spanY / rows : spanY;
 
-    // Flat-top hex radii calibrated to match the printed hex grid
-    const rx = colStep * 0.67;
+    // Regular flat-top hexagon geometry: horizontal step = 1.5 * R, vertical height = sqrt(3) * R
+    const rx = colStep * 0.6667;
     const ry = rowStep * 0.57735;
 
     const list = [];
     for (let c = 1; c <= cols; c++) {
       const isOdd = c % 2 === 1;
-      // Odd columns sit lower than even columns on Combat! maps
-      const stagger = calibration.oddColDown ? (isOdd ? 0 : -rowStep * 0.5) : (isOdd ? -rowStep * 0.5 : 0);
+      const stagger = calibration.oddColDown
+        ? isOdd
+          ? 0
+          : -rowStep * 0.5
+        : isOdd
+        ? -rowStep * 0.5
+        : 0;
       const cx = startX + (c - 1) * colStep;
       const outOfSector =
         Array.isArray(playableCols) && (c < playableCols[0] || c > playableCols[1]);
@@ -400,7 +404,7 @@ export default function TacticalBoard({
         <div className="map-stage-inner" style={{ width: `${zoomPct}%` }}>
           <img src={activeMap.src} alt={activeMap.name} className="map-img-full" />
 
-          <svg viewBox="0 0 1000 650" preserveAspectRatio="none" className="hex-svg-overlay">
+          <svg viewBox="0 0 1023 664" preserveAspectRatio="none" className="hex-svg-overlay">
             {hexCells.map((cell) => {
               const isHovered = hoveredHex === cell.hexId;
               const isHighlighted = highlightedHexes.includes(cell.hexId);
