@@ -19,6 +19,7 @@ import CommandDecksPanel from './components/CommandDecksPanel';
 import TacticalLoupe from './components/TacticalLoupe';
 import DiceChronicle from './components/DiceChronicle';
 import TutorialCoach from './components/TutorialCoach';
+import CombatAssistantPanel from './components/CombatAssistantPanel';
 import { CountersUploadModal, MapsUploadModal } from './components/AssetModals';
 
 export default function App() {
@@ -375,6 +376,21 @@ export default function App() {
             </div>
 
             <div>
+              <CombatAssistantPanel
+                squad={squad}
+                boardMarkers={boardMarkers}
+                phaseIndex={phaseIndex}
+                setPhaseIndex={setPhaseIndex}
+                turn={turn}
+                setTurn={setTurn}
+                onUpdateSoldier={handleUpdateSoldier}
+                onRemoveMarker={(instanceId) => {
+                  pushUndoSnapshot();
+                  setBoardMarkers((prev) => prev.filter((m) => m.instanceId !== instanceId));
+                }}
+                onAddLog={addLog}
+              />
+
               <SquadRoster
                 squad={squad}
                 selectedToken={selectedToken}
